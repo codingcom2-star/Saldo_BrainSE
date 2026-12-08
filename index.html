@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BrainSE - Pemasukan & Pengeluaran</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f3f4f8; color: #222; padding: 16px; }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  h1 { text-align: center; color: #4f46e5; margin: 10px 0 20px; }
+  .box { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .saldo { text-align: center; }
+  .saldo h2 { font-size: 28px; margin: 4px 0 12px; }
+  .row { display: flex; gap: 10px; }
+  .row div { flex: 1; padding: 10px; border-radius: 8px; text-align: center; }
+  .masuk { color: #16a34a; } .keluar { color: #dc2626; }
+  .bg-masuk { background: #ecfdf5; } .bg-keluar { background: #fef2f2; }
+  input, select, button { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; }
+  button { border: none; cursor: pointer; font-weight: bold; }
+  #btnSimpan { background: #4f46e5; color: #fff; }
+  #btnBatal { background: #e5e7eb; display: none; }
+  ul { list-style: none; }
+  li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eee; }
+  li:last-child { border-bottom: none; }
+  .ket { flex: 1; }
+  .ket small { color: #888; }
+  li button { width: auto; margin: 0; padding: 6px 10px; background: #f3f4f6; }
+  .kosong { text-align: center; color: #999; padding: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💰 BrainSE</h1>
+
+  <div class="box saldo">
+    <div>Saldo</div>
+    <h2 id="saldo">Rp 0</h2>
+    <div class="row">
+      <div class="bg-masuk">Pemasukan<br><b class="masuk" id="totalMasuk">Rp 0</b></div>
+      <div class="bg-keluar">Pengeluaran<br><b class="keluar" id="totalKeluar">Rp 0</b></div>
+    </div>
+  </div>
+
+  <div class="box">
+    <b id="judulForm">Tambah Transaksi</b>
+    <select id="jenis">
+      <option value="masuk">Pemasukan</option>
+      <option value="keluar">Pengeluaran</option>
+    </select>
+    <input type="text" id="keterangan" placeholder="Keterangan (contoh: Gaji)">
+    <input type="number" id="jumlah" placeholder="Jumlah (Rp)" min="1">
+    <input type="date" id="tanggal">
+    <button id="btnSimpan" onclick="simpan()">Simpan</button>
+    <button id="btnBatal" onclick="resetForm()">Batal</button>
+  </div>
+
+  <div class="box">
+    <b>Riwayat Transaksi</b>
+    <ul id="daftar"></ul>
+  </div>
+</div>
+
+<script>
+  let data = JSON.parse(localStorage.getItem("brainse") || "[]");
+  let editId = null;
+
+  const rupiah = n => "Rp " + n.toLocaleString("id-ID");
+  const el = id => document.getElementById(id);
+
+  function tampilkan() {
+    let masuk = 0, keluar = 0;
+    const list = el("daftar");
+    list.innerHTML = "";
+
+    data.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+
+    data.forEach(t => {
+      if (t.jenis === "masuk") masuk += t.jumlah; else keluar += t.jumlah;
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <div class="ket">${t.keterangan.replace(/</g, "&lt;")}<br><small>${t.tanggal}</small></div>
+        <b class="${t.jenis}">${t.jenis === "masuk" ? "+" : "-"} ${rupiah(t.jumlah)}</b>
+        <button onclick="edit(${t.id})">✏️</button>
+        <button onclick="hapus(${t.id})">🗑️</button>`;
+      list.appendChild(li);
+    });
+
+    if (data.length === 0) list.innerHTML = '<p class="kosong">Belum ada transaksi</p>';
+
+    el("totalMasuk").textContent = rupiah(masuk);
+    el("totalKeluar").textContent = rupiah(keluar);
+    el("saldo").textContent = rupiah(masuk - keluar);
+    localStorage.setItem("brainse", JSON.stringify(data));
+  }
+
+  function simpan() {
+    const keterangan = el("keterangan").value.trim();
+    const jumlah = Number(el("jumlah").value);
+    if (!keterangan || jumlah <= 0) return alert("Isi keterangan dan jumlah dengan benar!");
+
+    const t = { jenis: el("jenis").value, keterangan, jumlah, tanggal: el("tanggal").value };
+
+    if (editId) {
+      data = data.map(d => d.id === editId ? { ...d, ...t } : d);
+    } else {
+      data.push({ id: Date.now(), ...t });
+    }
+    resetForm();
+    tampilkan();
+  }
+
+  function edit(id) {
+    const t = data.find(d => d.id === id);
+    editId = id;
+    el("jenis").value = t.jenis;
+    el("keterangan").value = t.keterangan;
+    el("jumlah").value = t.jumlah;
+    el("tanggal").value = t.tanggal;
+    el("judulForm").textContent = "Edit Transaksi";
+    el("btnSimpan").textContent = "Update";
+    el("btnBatal").style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function hapus(id) {
+    if (confirm("Yakin ingin menghapus transaksi ini?")) {
+      data = data.filter(d => d.id !== id);
+      if (editId === id) resetForm();
+      tampilkan();
+    }
+  }
+
+  function resetForm() {
+    editId = null;
+    el("keterangan").value = "";
+    el("jumlah").value = "";
+    el("tanggal").value = new Date().toLocaleDateString("en-CA");
+    el("judulForm").textContent = "Tambah Transaksi";
+    el("btnSimpan").textContent = "Simpan";
+    el("btnBatal").style.display = "none";
+  }
+
+  resetForm();
+  tampilkan();
+</script>
+</body>
+</html>
